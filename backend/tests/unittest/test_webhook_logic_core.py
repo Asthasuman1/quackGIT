@@ -59,6 +59,35 @@ def _gitlab_payload(**object_attributes):
     }
 
 
+@pytest.mark.parametrize(
+    "comment, expected",
+    [
+        ("/quack review", "/review"),
+        ("  /QUACK REVIEW  ", "/review"),
+        ("/quack review please", "/quack review please"),
+        ("Please run /quack review", "Please run /quack review"),
+        ("/review", "/review"),
+    ],
+)
+def test_github_quack_review_command_alias(comment, expected):
+    from pr_agent.servers.github_app import normalize_quack_review_command
+    assert normalize_quack_review_command(comment) == expected
+
+
+@pytest.mark.parametrize(
+    "comment, expected",
+    [
+        ("/quack review", "/review"),
+        ("  /QUACK REVIEW  ", "/review"),
+        ("/quack review please", "/quack review please"),
+        ("Please run /quack review", "Please run /quack review"),
+        ("/review", "/review"),
+    ],
+)
+def test_gitlab_quack_review_command_alias(gitlab_webhook_module, comment, expected):
+    assert gitlab_webhook_module.normalize_quack_review_command(comment) == expected
+
+
 def test_bitbucket_server_should_process_pr_logic_ignores_author_title_and_branch():
     settings = get_settings()
     original = {

@@ -48,7 +48,10 @@ class GithubProvider(GitProvider):
     def __init__(self, pr_url: Optional[str] = None):
         self.repo_obj = None
         try:
-            self.installation_id = context.get("installation_id", None)
+            self.installation_id = (
+                context.get("installation_id")
+                or get_settings().get("GITHUB.INSTALLATION_ID", None)
+            )
         except Exception:
             self.installation_id = None
         self.max_comment_chars = 65000
