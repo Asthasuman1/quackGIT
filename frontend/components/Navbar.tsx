@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { LogOut, Menu } from "lucide-react";
 import { useAuth } from "@/lib/AuthProvider";
 import ProviderModal from "./ProviderModal";
+import Image from "next/image";
 
 const navItems = [
   { name: "Features", href: "#features" },
@@ -86,30 +87,37 @@ const handleLogin = () => {
           scrolled ? "h-[78px]" : "h-[96px]"
         }`}
       >
-        {/* Logo */}
-        <motion.a
-          href="#"
-          whileHover={{
-            scale: 1.05,
-            rotate: -2,
-            y: -2,
-          }}
-          transition={{
-            type: "spring",
-            stiffness: 350,
-            damping: 18,
-          }}
-          className="group relative cursor-pointer text-3xl font-black tracking-tight text-white"
-        >
-          <span className="transition-colors duration-300 group-hover:text-orange-200">
-            quackGIT
-          </span>{" "}
-          <span className="text-orange-400 transition-colors duration-300 group-hover:text-orange-300">
-            
-          </span>
+        
+{/* Logo */}
+<motion.a
+  href="#"
+  whileHover={{
+    scale: 1.05,
+    y: -2,
+  }}
+  transition={{
+    type: "spring",
+    stiffness: 350,
+    damping: 18,
+  }}
+  className="group relative flex cursor-pointer items-center gap-2 text-white"
+>
+  <Image
+    src="/quackgit-logo.png"
+    alt="quackGIT logo"
+    width={44}
+    height={44}
+    priority
+    className="object-contain"
+  />
 
-          <span className="pointer-events-none absolute -inset-3 -z-10 rounded-xl bg-orange-500/20 opacity-0 blur-xl transition-opacity duration-500 group-hover:opacity-100" />
-        </motion.a>
+  <span className="text-3xl font-black tracking-tight transition-colors duration-300 group-hover:text-orange-200">
+    quackGIT
+  </span>
+
+  <span className="pointer-events-none absolute -inset-3 -z-10 rounded-xl bg-orange-500/20 opacity-0 blur-xl transition-opacity duration-500 group-hover:opacity-100" />
+</motion.a>
+
 
         {/* Desktop Navigation */}
         <nav className="hidden items-center gap-8 lg:flex xl:gap-10">
