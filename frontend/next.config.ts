@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/backend/:path*",
-        destination: "https://quackgit.up.railway.app/:path*",
+        destination: "https://quackgit-production.up.railway.app/:path*",
       },
     ];
   },
