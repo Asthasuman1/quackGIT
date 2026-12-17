@@ -12,13 +12,16 @@ import {
 
 import {
   getCurrentUser,
+  getGitHubLoginUrl,
   getGitLabLoginUrl,
   logout as logoutRequest,
   type AuthUser,
+  type AuthProvider as Provider,
 } from "./auth";
 
 interface AuthContextValue {
   user: AuthUser | null;
+  provider: Provider | null;
   authenticated: boolean;
   loading: boolean;
   loginWithGitHub: () => void;
@@ -26,13 +29,6 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   refreshAuth: () => Promise<void>;
 }
-
-// Configure backend URL through environment variables.
-// Local development: http://localhost:8000
-// Production: configure your deployed backend URL.
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL || "/api/backend"
-).replace(/\/+$/, "");
 
 const AuthContext = createContext<AuthContextValue | undefined>(
   undefined
@@ -44,6 +40,7 @@ export function AuthProvider({
   children: ReactNode;
 }) {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [provider, setProvider] = useState<Provider | null>(null);
   const [authenticated, setAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -53,9 +50,11 @@ export function AuthProvider({
 
       setAuthenticated(result.authenticated);
       setUser(result.user);
+      setProvider(result.authenticated ? result.provider : null);
     } catch {
       setAuthenticated(false);
       setUser(null);
+      setProvider(null);
     } finally {
       setLoading(false);
     }
@@ -66,9 +65,7 @@ export function AuthProvider({
   }, [refreshAuth]);
 
   const loginWithGitHub = () => {
-    window.location.assign(
-      `${API_BASE_URL}/auth/github/login`
-    );
+    window.location.assign(getGitHubLoginUrl());
   };
 
   const loginWithGitLab = () => {
@@ -81,6 +78,7 @@ export function AuthProvider({
     } finally {
       setAuthenticated(false);
       setUser(null);
+      setProvider(null);
     }
   };
 
@@ -88,6 +86,7 @@ export function AuthProvider({
     <AuthContext.Provider
       value={{
         user,
+        provider,
         authenticated,
         loading,
         loginWithGitHub,

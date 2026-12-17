@@ -39,6 +39,39 @@ type PullRequest = {
   state: string;
 };
 
+function normalizeRepositories(data: any): Repository[] {
+  const items = Array.isArray(data)
+    ? data
+    : data?.projects || data?.items || [];
+
+  return items.map((repo: any) => ({
+    name: repo.name || repo.path || "",
+    full_name:
+      repo.full_name ||
+      repo.path_with_namespace ||
+      repo.name ||
+      "",
+    private: repo.private ?? repo.visibility === "private",
+  }));
+}
+
+function normalizePullRequests(data: any): PullRequest[] {
+  const items = Array.isArray(data)
+    ? data
+    : data?.merge_requests || data?.pull_requests || data?.items || [];
+
+  return items.map((item: any) => ({
+    number: item.number ?? item.iid,
+    title: item.title || "Untitled",
+    author:
+      typeof item.author === "string"
+        ? item.author
+        : item.author?.username || item.author?.login || "Unknown",
+    url: item.url || item.web_url || "",
+    state: item.state || "opened",
+  }));
+}
+
 type Location = {
   file?: string;
   line_start?: number | null;
@@ -608,8 +641,10 @@ function Field({
 export default function RepositoryAnalysis() {
   const {
     authenticated,
+    provider,
     loading: authLoading,
     loginWithGitHub,
+    loginWithGitLab,
   } = useAuth();
 
   const [repositories, setRepositories] =
@@ -641,9 +676,9 @@ export default function RepositoryAnalysis() {
 
   const [error, setError] = useState("");
 
-  /* Load GitHub repositories */
+  /* Load repositories from the authenticated provider */
   useEffect(() => {
-    if (authLoading || !authenticated) return;
+    if (authLoading || !authenticated || !provider) return;
 
     let active = true;
 
@@ -651,41 +686,37 @@ export default function RepositoryAnalysis() {
       try {
         setLoadingRepositories(true);
         setError("");
+        setRepositories([]);
+        setPullRequests([]);
+        setSelectedRepository("");
+        setSelectedPullRequest("");
 
-        const data = await getRepositories();
+        const data = await getRepositories(provider!);
 
         if (!active) return;
 
-        setRepositories(data);
-
-        setSelectedRepository(
-          data[0]?.full_name || ""
-        );
+        const normalized = normalizeRepositories(data);
+        setRepositories(normalized);
+        setSelectedRepository(normalized[0]?.full_name || "");
       } catch (err) {
         if (!active) return;
-
         setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load repositories"
+          err instanceof Error ? err.message : "Failed to load repositories"
         );
       } finally {
-        if (active) {
-          setLoadingRepositories(false);
-        }
+        if (active) setLoadingRepositories(false);
       }
     }
 
     loadRepositories();
-
     return () => {
       active = false;
     };
-  }, [authenticated, authLoading]);
+  }, [authenticated, authLoading, provider]);
 
-  /* Load pull requests for selected repository */
+  /* Load PRs or MRs for selected repository */
   useEffect(() => {
-    if (!selectedRepository) {
+    if (!selectedRepository || !provider) {
       setPullRequests([]);
       setSelectedPullRequest("");
       setResult(null);
@@ -702,40 +733,29 @@ export default function RepositoryAnalysis() {
         setResult(null);
         setPreparedReview(null);
 
-        const data = await getPullRequests(
-          selectedRepository
-        );
-
+        const data = await getPullRequests(provider!, selectedRepository);
         if (!active) return;
 
-        setPullRequests(data);
-
+        const normalized = normalizePullRequests(data);
+        setPullRequests(normalized);
         setSelectedPullRequest(
-          data[0]
-            ? String(data[0].number)
-            : ""
+          normalized[0] ? String(normalized[0].number) : ""
         );
       } catch (err) {
         if (!active) return;
-
         setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load pull requests"
+          err instanceof Error ? err.message : "Failed to load pull requests"
         );
       } finally {
-        if (active) {
-          setLoadingPullRequests(false);
-        }
+        if (active) setLoadingPullRequests(false);
       }
     }
 
     loadPullRequests();
-
     return () => {
       active = false;
     };
-  }, [selectedRepository]);
+  }, [selectedRepository, provider]);
 
   /* Analyze selected PR */
   async function handleAnalyze() {
@@ -758,7 +778,7 @@ export default function RepositoryAnalysis() {
         )}`;
 
       const matchingReview =
-        PREWRITTEN_REVIEWS[reviewKey];
+        provider === "github" ? PREWRITTEN_REVIEWS[reviewKey] : undefined;
 
       /*
        * TEMPORARY DEMO MODE:
@@ -770,7 +790,13 @@ export default function RepositoryAnalysis() {
         return;
       }
 
+      if (!provider) {
+        setError("Authentication provider not detected.");
+        return;
+      }
+
       const data = await predictPullRequest(
+        provider,
         selectedRepository,
         Number(selectedPullRequest)
       );
@@ -939,27 +965,37 @@ export default function RepositoryAnalysis() {
           {!authLoading && !authenticated && (
             <div className="mt-8 rounded-2xl border border-orange-500/20 bg-orange-500/5 p-5">
               <p className="font-semibold text-white">
-                Connect GitHub to review your repositories.
+                Connect your GitHub or GitLab account.
               </p>
 
               <p className="mt-2 text-sm leading-6 text-zinc-400">
-                Select a repository and pull request to inspect
+                Select a repository and pull or merge request to inspect
                 code risks and review findings.
               </p>
 
-              <button
-                type="button"
-                onClick={loginWithGitHub}
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-3 font-semibold text-black transition hover:bg-orange-400"
-              >
-                Connect GitHub
-                <Play size={16} />
-              </button>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={loginWithGitHub}
+                  className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-3 font-semibold text-black transition hover:bg-orange-400"
+                >
+                  Connect GitHub
+                  <Play size={16} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={loginWithGitLab}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-5 py-3 font-semibold text-white transition hover:bg-white/5"
+                >
+                  Connect GitLab
+                </button>
+              </div>
             </div>
           )}
         </div>
 
-        {/* RIGHT: EXISTING GITHUB WORKFLOW */}
+        {/* RIGHT: PROVIDER-AWARE REPOSITORY WORKFLOW */}
         <div>
           <div className="rounded-[28px] border border-white/10 bg-[#111111]/90 p-6 shadow-2xl shadow-black/20 sm:p-8">
 
@@ -970,7 +1006,9 @@ export default function RepositoryAnalysis() {
                 </p>
 
                 <h3 className="mt-1 text-xl font-bold text-white">
-                  Analyze a pull request
+                  {provider === "gitlab"
+                    ? "Analyze a merge request"
+                    : "Analyze a pull request"}
                 </h3>
               </div>
 
@@ -988,7 +1026,7 @@ export default function RepositoryAnalysis() {
               </div>
             ) : !authenticated ? (
               <div className="rounded-2xl border border-white/10 bg-[#181818] p-6 text-sm text-zinc-400">
-                Sign in with GitHub to load your repositories and pull requests.
+                Sign in with GitHub or GitLab to load your repositories and requests.
               </div>
             ) : (
               <div className="space-y-5">
@@ -1021,7 +1059,7 @@ export default function RepositoryAnalysis() {
                   </select>
                 </Field>
 
-                <Field label="Pull request">
+                <Field label={provider === "gitlab" ? "Merge request" : "Pull request"}>
                   <select
                     value={selectedPullRequest}
                     onChange={(e) => {
@@ -1038,7 +1076,9 @@ export default function RepositoryAnalysis() {
                     <option value="">
                       {loadingPullRequests
                         ? "Loading pull requests..."
-                        : "Select pull request"}
+                        : provider === "gitlab"
+                          ? "Select merge request"
+                          : "Select pull request"}
                     </option>
 
                     {pullRequests.map((pullRequest) => (
@@ -1068,7 +1108,9 @@ export default function RepositoryAnalysis() {
 
                   {analyzing
                     ? "Preparing review..."
-                    : "Analyze Pull Request"}
+                    : provider === "gitlab"
+                      ? "Analyze Merge Request"
+                      : "Analyze Pull Request"}
                 </button>
 
                 {error && (

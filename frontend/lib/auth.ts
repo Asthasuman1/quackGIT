@@ -3,6 +3,8 @@ const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL || "/api/backend"
 ).replace(/\/+$/, "");
 
+export type AuthProvider = "github" | "gitlab";
+
 export type AuthUser = {
   id: number;
   login: string;
@@ -12,6 +14,7 @@ export type AuthUser = {
 
 export type AuthResponse = {
   authenticated: boolean;
+  provider: AuthProvider | null;
   user: AuthUser | null;
 };
 

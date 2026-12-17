@@ -127,8 +127,14 @@ class PRPredictionService:
         "coverage",
     }
 
-    def __init__(self, access_token: str):
-        self.github = GitHubService(access_token)
+    def __init__(self, access_token: str, repository_service=None):
+        """Initialize the analysis pipeline with a provider adapter.
+
+        GitHub remains the default for backward compatibility. GitLab
+        callers can inject a GitLabService implementing the same
+        repository and pull-request interface.
+        """
+        self.repository = repository_service or GitHubService(access_token)
         self.prediction = FailurePredictionService()
         self.workspace_service = RepositoryWorkspaceService()
         self.validation = ValidationService(
@@ -142,7 +148,7 @@ class PRPredictionService:
     async def predict_pr(self, repo_name: str, pr_number: int):
         """
 
-        Analyze a PR using repository-aware context.
+        Analyze a pull request or merge request using repository-aware context.
 
         The analysis uses:
 
@@ -165,11 +171,11 @@ class PRPredictionService:
         - final AI synthesis
 
         """
-        metadata = self.github.get_pull_request_metadata(
+        metadata = self.repository.get_pull_request_metadata(
             repo_name,
             pr_number,
         )
-        changed_files = self.github.get_pull_request_files(
+        changed_files = self.repository.get_pull_request_files(
             repo_name,
             pr_number,
         )
@@ -208,7 +214,7 @@ class PRPredictionService:
                 "Pull request HEAD SHA is unavailable."
             )
 
-        repository_tree = self.github.get_repository_tree(
+        repository_tree = self.repository.get_repository_tree(
             head_repo,
             ref=head_sha,
         )
@@ -723,11 +729,11 @@ inconclusive state.
                 "HEAD revision is required."
             )
 
-        base_clone_url = self.github.get_authenticated_clone_url(
+        base_clone_url = self.repository.get_authenticated_clone_url(
             base_repo
         )
 
-        head_clone_url = self.github.get_authenticated_clone_url(
+        head_clone_url = self.repository.get_authenticated_clone_url(
             head_repo
         )
 
@@ -1098,7 +1104,7 @@ PR HEAD REVISION:
         )
 
         repository_files = (
-            self.github.get_repository_file_contents(
+            self.repository.get_repository_file_contents(
                 head_repo,
                 candidate_paths,
                 ref=metadata["head_sha"],
@@ -1128,7 +1134,7 @@ PR HEAD REVISION:
             and search_terms
         ):
             repository_references = (
-                self.github.search_repository_references(
+                self.repository.search_repository_references(
                     head_repo,
                     reference_paths[
                         : self.MAX_REFERENCE_FILES
