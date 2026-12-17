@@ -108,7 +108,7 @@ def get_gitlab_login_url(
         "redirect_uri": GITLAB_REDIRECT_URI,
         "response_type": "code",
         "state": state,
-        "scope": "read_user",
+        "scope": "read_user read_api",
         "code_challenge": code_challenge,
         "code_challenge_method": "S256",
     }
